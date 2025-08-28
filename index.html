@@ -1,0 +1,91 @@
+<!-- public/index.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Dev Copilot (Local)</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0b0f14;color:#e9eef5}
+    header{padding:12px 16px;background:#0f1720;position:sticky;top:0;border-bottom:1px solid #1b2430}
+    .wrap{display:flex;gap:12px;padding:12px;flex-wrap:wrap}
+    .col{flex:1 1 320px;background:#0f1720;border:1px solid #1b2430;border-radius:12px;min-height:240px;overflow:auto}
+    .col h3{margin:0;padding:12px 14px;border-bottom:1px solid #1b2430;font-size:14px;letter-spacing:.3px;color:#9cc2ff}
+    .panel{padding:12px 14px}
+    .hint{border:1px solid #253044;border-radius:10px;padding:10px;margin-bottom:10px;background:#0b1320}
+    pre{white-space:pre-wrap;word-wrap:break-word;background:#0b1320;border:1px solid #253044;border-radius:10px;padding:10px;overflow:auto}
+    .small{opacity:.8;font-size:12px}
+    .tag{display:inline-block;background:#15223a;color:#9cc2ff;font-size:12px;padding:2px 8px;border-radius:999px;margin-right:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <span class="tag">LOCAL</span>
+    <strong>Dev Copilot</strong> — transcript • hints • code
+  </header>
+
+  <div class="wrap">
+    <div class="col" id="col-trans">
+      <h3>Transcript</h3>
+      <div class="panel" id="transcript"></div>
+    </div>
+    <div class="col" id="col-hints">
+      <h3>Hints</h3>
+      <div class="panel" id="hints"></div>
+    </div>
+    <div class="col" id="col-code">
+      <h3>Code (with inline comments)</h3>
+      <div class="panel" id="code"></div>
+    </div>
+  </div>
+
+  <script>
+    const transcriptEl = document.getElementById('transcript');
+    const hintsEl = document.getElementById('hints');
+    const codeEl = document.getElementById('code');
+    const es = new EventSource('/stream');
+
+    function addTrans(text){
+      const p = document.createElement('p');
+      p.textContent = text;
+      transcriptEl.prepend(p);
+    }
+    function addHint(card){
+      const d = document.createElement('div');
+      d.className = 'hint';
+      const h = document.createElement('div');
+      h.innerHTML = `<strong>${card.title}</strong>`;
+      const ul = document.createElement('ul');
+      card.bullets.forEach(b=>{
+        const li = document.createElement('li'); li.textContent = b; ul.appendChild(li);
+      });
+      const sm = document.createElement('div');
+      sm.className='small';
+      sm.textContent = `confidence: ${Math.round((card.confidence||0.7)*100)}%`;
+      d.appendChild(h); d.appendChild(ul); d.appendChild(sm);
+      hintsEl.prepend(d);
+    }
+    function showCode(sn){
+      codeEl.innerHTML = '';
+      const pre = document.createElement('pre');
+      pre.textContent = sn.body || '';
+      codeEl.appendChild(pre);
+    }
+
+    es.onmessage = (ev)=>{
+      if(!ev.data) return;
+      try{
+        const msg = JSON.parse(ev.data);
+        if(msg.type === 'transcript.partial'){
+          addTrans(msg.text);
+        } else if(msg.type === 'hint.card'){
+          addHint(msg);
+        } else if(msg.type === 'code.snippet'){
+          showCode(msg);
+        }
+      }catch(e){}
+    };
+  </script>
+</body>
+</html>
+
